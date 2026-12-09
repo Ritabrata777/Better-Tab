@@ -7,7 +7,7 @@
 import * as store from './store.js';
 import { note } from './quiet-errors.js';
 
-export const REPO = '';
+export const REPO = 'Ritabrata777/Better-Tab';
 const API = REPO ? `https://api.github.com/repos/${REPO}/releases/latest` : '';
 const KEY = 'upd:last';            // { at, latest } — the last check, so it runs once a day
 const DISMISSED = 'upd:dismissed'; // the version whose notice you closed

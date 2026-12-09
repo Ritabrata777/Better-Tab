@@ -5,16 +5,21 @@
 <p align="center"><b>A new tab that feels like a quiet place, not another to-do list.</b></p>
 
 <p align="center">
+  <a href="https://github.com/Ritabrata777/Better-Tab/releases/latest"><img src="https://img.shields.io/github/v/release/Ritabrata777/Better-Tab?label=release&color=7a86ff" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
 <p align="center"><img src="assets/screenshot.jpg" width="820" alt="BetterTab: a large clock sitting behind rolling hills at dusk, with a search bar and a small dock of apps below"></p>
 
+<p align="center">
+  <a href="https://github.com/Ritabrata777/Better-Tab/releases/latest/download/BetterTab.zip"><img src="https://img.shields.io/badge/Download-BetterTab-7a86ff?style=for-the-badge&logo=googlechrome&logoColor=white" height="44" alt="Download BetterTab"></a>
+</p>
+
 <p align="center"><b>Set up in about a minute:</b></p>
 
 <p align="center">
-  1. Keep the <code>BetterTab</code> folder somewhere it can stay<br>
+  1. Unzip the download and keep the <code>BetterTab</code> folder somewhere it can stay<br>
   2. Open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right)<br>
   3. Click <b>Load unpacked</b> and choose the <code>BetterTab</code> folder<br>
   4. Open a new tab and choose <b>Keep it</b> if Chrome asks
@@ -80,11 +85,12 @@ A few ideas guide every decision:
 
 BetterTab isn't on the Chrome Web Store yet, so you load it yourself. It takes about a minute.
 
-1. **Get the folder.** Keep the `BetterTab` folder somewhere it can stay, for example your Documents folder. Chrome loads the extension from this folder, so don't delete or move it afterwards.
-2. **Open the extensions page.** Type `chrome://extensions` in the address bar and press Enter.
-3. **Turn on Developer mode** with the switch in the top-right corner.
-4. **Click "Load unpacked"** (top left) and choose the `BetterTab` folder: the one that contains `manifest.json`.
-5. **Open a new tab.** If Chrome asks whether to keep the changed new tab page, choose **Keep it**.
+1. **Download it.** Click **[Download BetterTab](https://github.com/Ritabrata777/Better-Tab/releases/latest/download/BetterTab.zip)**, or get `BetterTab.zip` from the [latest release](https://github.com/Ritabrata777/Better-Tab/releases/latest).
+2. **Unzip it** somewhere it can stay, for example your Documents folder. You get a folder called `BetterTab`. Chrome loads the extension from this folder, so don't delete or move it afterwards.
+3. **Open the extensions page.** Type `chrome://extensions` in the address bar and press Enter.
+4. **Turn on Developer mode** with the switch in the top-right corner.
+5. **Click "Load unpacked"** (top left) and choose the unzipped folder: the one that contains `manifest.json`.
+6. **Open a new tab.** If Chrome asks whether to keep the changed new tab page, choose **Keep it**.
 
 That's it. The BetterTab icon now appears in your extensions list.
 
@@ -92,7 +98,7 @@ That's it. The BetterTab icon now appears in your extensions list.
 
 ### Updating
 
-Replace the files in your `BetterTab` folder, then press the **↻ reload** button on BetterTab's card in `chrome://extensions`.
+Download the latest release from [Releases](https://github.com/Ritabrata777/Better-Tab/releases/latest), replace the files in your `BetterTab` folder, then press the **↻ reload** button on BetterTab's card in `chrome://extensions`.
 
 Your settings, notes and wallpapers are kept, because they live in the browser, not in the folder.
 

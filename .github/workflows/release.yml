@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Package BetterTab.zip
+        run: |
+          mkdir -p dist/BetterTab
+          shopt -s dotglob
+          for item in *; do
+            case "$item" in
+              dist|.git|.github|.gitignore|*.zip) continue ;;
+            esac
+            cp -r "$item" dist/BetterTab/
+          done
+          cd dist
+          zip -r ../BetterTab.zip BetterTab
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" BetterTab.zip --clobber
+          else
+            gh release create "$TAG" BetterTab.zip --title "BetterTab $TAG" --generate-notes
+          fi
