@@ -13,7 +13,7 @@
 //
 // Not for a store install: the Chrome Web Store doesn't allow extensions to replace their own code.
 import { unzip } from './unzip.js';
-import { compareVersions, currentVersion } from './updates.js';
+import { compareVersions, currentVersion, INSTALLED_SHA } from './updates.js';
 import * as store from './store.js';
 
 const DB = 'bettertab-updater', STORE = 'handles', KEY = 'folder';
@@ -54,7 +54,6 @@ async function hasEntry(dir, name) {
 
 /** Is this the folder the running BetterTab is loaded from? Throws a message for the person if not. */
 async function checkFolder(dir) {
-  if (await hasEntry(dir, '.git')) throw new Error('That folder is a code project (it has .git). Update it with git instead, or pick the folder you installed BetterTab from.');
   let m = null;
   try { m = JSON.parse(await readText(dir, 'manifest.json')); } catch { /* not readable */ }
   if (!m || m.name !== 'BetterTab') throw new Error('That isn’t the BetterTab folder. Pick the folder that has BetterTab’s manifest.json in it.');
@@ -97,12 +96,17 @@ async function download(url, onProgress) {
   return new Blob(parts).arrayBuffer();
 }
 
-/** The zip's files with its top folder ("BetterTab/…") taken off. */
+/** The zip's files with its top folder ("BetterTab/…" or "Better-Tab-main/…") and repo meta files taken off. */
 export function stripTop(files) {
   const names = [...files.keys()];
   const top = names.length && names.every((n) => n.includes('/')) ? names[0].split('/')[0] + '/' : '';
-  if (!top || !names.every((n) => n.startsWith(top))) return files;
-  return new Map(names.map((n) => [n.slice(top.length), files.get(n)]));
+  const skip = (p) => !p || p === '.gitignore' || p === '.DS_Store' || p.startsWith('.git/') || p.startsWith('.github/');
+  const out = new Map();
+  for (const n of names) {
+    const clean = top && n.startsWith(top) ? n.slice(top.length) : n;
+    if (!skip(clean)) out.set(clean, files.get(n));
+  }
+  return out;
 }
 
 /** Write files (path → bytes) into dir, making folders as needed. manifest.json goes last. */
@@ -140,10 +144,11 @@ export async function installUpdate(rel, onStep = () => {}, { beforePick } = {})
   let m = null;
   try { m = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))); } catch { /* checked below */ }
   if (!m || m.name !== 'BetterTab') throw new Error('The download isn’t a BetterTab release.');
-  if (compareVersions(m.version, await currentVersion()) <= 0) throw new Error(`The download is BetterTab ${m.version}, which isn’t newer than what you have.`);
+  const cmp = compareVersions(m.version, await currentVersion());
+  if (rel.isBranch ? cmp < 0 : cmp <= 0) throw new Error(`The download is BetterTab ${m.version}, which is older than what you have.`);
   onStep('Installing…', 0.75);
   await writeFiles(dir, files, (f) => onStep(`Installing… ${Math.round(f * 100)}%`, 0.75 + f * 0.25));
-  await store.set({ [JUST_UPDATED]: m.version }); // the next new tab says "Updated to …"
+  await store.set({ [JUST_UPDATED]: m.version, ...(rel.sha ? { [INSTALLED_SHA]: rel.sha } : {}) }); // the next new tab says "Updated to …"
   onStep('Restarting BetterTab…', 1);
   setTimeout(() => chrome.runtime.reload(), 600);
 }

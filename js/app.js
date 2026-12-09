@@ -13,7 +13,7 @@ import { flip, exit, measure, play, reducedMotion } from './motion.js';
 import { openNotes, NOTES_ICON } from './notes.js';
 import { setClock24 } from './timefmt.js';
 import { loadGoogleAccounts } from './google-widget.js';
-import { checkForUpdate, dismissUpdate, currentVersion, REPO } from './updates.js';
+import { checkForUpdate, fetchLatestUpdate, dismissUpdate, currentVersion, installedSha, MAIN_ZIP } from './updates.js';
 import { canUpdateInPlace, installUpdate, forgetFolder, folderName, JUST_UPDATED } from './updater.js';
 import { pictureColors, clockFillFor, swatchBg, BASE_SWATCHES } from './palette.js';
 
@@ -1920,8 +1920,66 @@ const SETTINGS = [
     id: 'credits',
     title: 'Made by Hydra Sayan',
     icon: ICON.about,
-    summary: () => `Owner: Ritabrata${appVersion ? ` · BetterTab ${appVersion}` : ''}`,
-    items: [],
+    summary: () => `Owner: Ritabrata${appVersion ? ` · BetterTab ${appVersion}` : ''}${updateFound ? ` · Update ready (${updateFound.short || updateFound.version})` : ''}`,
+    items: [
+      {
+        type: 'toggle', key: 'updateCheck', label: 'Auto-check GitHub for updates',
+        hint: 'Checks GitHub automatically and pops up Update now when changes are pushed',
+        onChange: (v) => { if (v) showUpdate(); else hideUpdate(); },
+      },
+      {
+        type: 'buttons', label: 'GitHub updates', hint: () => updateHint,
+        buttons: canUpdateInPlace()
+          ? [
+              { label: 'Update now', kind: 'primary', onClick: async (btn) => {
+                btn.disabled = true; btn.textContent = 'Updating…';
+                updateHint = 'Fetching latest from GitHub…'; settingsUI.refresh();
+                try {
+                  const latest = await fetchLatestUpdate();
+                  updateFound = latest;
+                  await runUpdate(latest, null, btn, (msg) => { updateHint = msg; settingsUI.refresh(); });
+                  updateFolder = await folderName().catch(() => updateFolder);
+                } catch (e) {
+                  updateHint = e?.message || 'Couldn’t reach GitHub. Try again later.';
+                  btn.disabled = false; btn.textContent = 'Update now';
+                }
+                settingsUI.refresh();
+              } },
+              { label: 'Check now', onClick: async () => {
+                updateHint = 'Checking GitHub…'; settingsUI.refresh();
+                try {
+                  updateFound = await checkForUpdate({ force: true, ignoreDismissed: true });
+                  if (updateFound) {
+                    updateHint = `New on GitHub (${updateFound.short}): ${updateFound.title}`;
+                    showUpdate({ again: true });
+                  } else {
+                    const sha = await installedSha();
+                    updateHint = `Up to date (${sha ? sha.slice(0, 7) : appVersion})`;
+                  }
+                } catch { updateHint = 'Couldn’t reach GitHub. Try again later.'; }
+                settingsUI.refresh();
+              } },
+            ]
+          : [
+              { label: 'Download latest', kind: 'primary', onClick: () => window.open(MAIN_ZIP, '_blank', 'noopener') },
+              { label: 'Check now', onClick: async () => {
+                updateHint = 'Checking GitHub…'; settingsUI.refresh();
+                try {
+                  updateFound = await checkForUpdate({ force: true, ignoreDismissed: true });
+                  updateHint = updateFound ? `New on GitHub (${updateFound.short}): ${updateFound.title}` : `Up to date (${appVersion})`;
+                } catch { updateHint = 'Couldn’t reach GitHub. Try again later.'; }
+                settingsUI.refresh();
+              } },
+            ],
+      },
+      {
+        type: 'buttons', label: 'Update folder', advanced: true, when: () => canUpdateInPlace() && !!updateFolder,
+        hint: () => `Updates install into your “${updateFolder}” folder`,
+        buttons: [
+          { label: 'Forget folder', onClick: async () => { await forgetFolder(); updateFolder = ''; settingsUI.refresh(); } },
+        ],
+      },
+    ],
   },
 ];
 
@@ -2908,7 +2966,7 @@ async function addGoogleFolder() {
 }
 
 /* ---------- "A new version is out" (js/updates.js) ---------- */
-let appVersion = '', updateFound = null, updateHint = 'Checks for a new version once a day', updateFolder = '';
+let appVersion = '', updateFound = null, updateHint = 'Pulls the latest changes from GitHub in one click', updateFolder = '';
 folderName().then((n) => { updateFolder = n; }).catch(() => {});
 currentVersion().then((v) => { appVersion = v; });
 function hideUpdate() {
@@ -2943,13 +3001,13 @@ async function showUpdate({ again = false } = {}) {
     <p class="upd-sub"></p>
     <div class="upd-bar" hidden><span></span></div>
     <div class="upd-btns">${inPlace ? '<button type="button" class="upd-btn primary wide" data-k="go">Update now</button>' : ''}<a class="upd-btn" target="_blank" rel="noopener" data-k="notes">What’s new</a><a class="upd-btn${inPlace ? '' : ' primary'}" target="_blank" rel="noopener" data-k="dl">Download</a></div>`;
-  el.querySelector('.upd-title').textContent = `BetterTab ${rel.version}`;
-  el.querySelector('.upd-ver').textContent = appVersion ? `You have ${appVersion}` : '';
+  el.querySelector('.upd-title').textContent = rel.isBranch ? `BetterTab (${rel.short})` : `BetterTab ${rel.version}`;
+  el.querySelector('.upd-ver').textContent = rel.title || (appVersion ? `You have ${appVersion}` : '');
   el.querySelector('.upd-sub').textContent = NOTE_SUB(inPlace);
   el.querySelector('[data-k="notes"]').href = rel.notes;
   el.querySelector('[data-k="dl"]').href = rel.download;
   el.querySelector('[data-k="go"]')?.addEventListener('click', (e) => runUpdate(rel, el, e.currentTarget));
-  el.querySelector('.upd-x').addEventListener('click', () => { dismissUpdate(rel.version); hideUpdate(); });
+  el.querySelector('.upd-x').addEventListener('click', () => { dismissUpdate(rel.sha || rel.version); hideUpdate(); });
   document.body.append(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
 }
@@ -2961,10 +3019,14 @@ const askForFolder = () => uiConfirm({
   confirmLabel: 'Choose folder',
 });
 
-// "Update now" (js/updater.js): writes the new release into the BetterTab folder, then reloads.
-async function runUpdate(rel, note, btn) {
+// "Update now" (js/updater.js): writes the latest GitHub code into the BetterTab folder, then reloads.
+async function runUpdate(rel, note, btn, onStatus) {
   const sub = note?.querySelector('.upd-sub'), bar = note?.querySelector('.upd-bar');
-  const say = (t, bad = false) => { if (sub) { sub.textContent = t; sub.classList.toggle('upd-err', bad); } else if (bad) uiAlert({ title: 'Couldn’t update', message: t }); };
+  const say = (t, bad = false) => {
+    onStatus?.(t, bad);
+    if (sub) { sub.textContent = t; sub.classList.toggle('upd-err', bad); }
+    else if (bad && !onStatus) uiAlert({ title: 'Couldn’t update', message: t });
+  };
   const progress = (f) => {
     if (!bar) return;
     bar.hidden = f == null;
