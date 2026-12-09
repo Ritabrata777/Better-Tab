@@ -96,3 +96,28 @@ export async function checkForUpdate({ force = false, ignoreDismissed = false } 
 }
 
 export const dismissUpdate = (id) => store.set({ [DISMISSED]: id });
+
+/** Downloads a zip archive into memory, reporting 0–1 progress when Content-Length is present. */
+export async function fetchPackageBytes(url, onProgress) {
+  const r = await fetch(url, { credentials: 'omit', cache: 'no-store' });
+  if (!r.ok) throw new Error(`Couldn’t download the update (${r.status}).`);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !total) return r.arrayBuffer();
+  const reader = r.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.byteLength;
+    onProgress?.(Math.min(1, got / total));
+  }
+  const out = new Uint8Array(got);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.byteLength;
+  }
+  return out.buffer;
+}

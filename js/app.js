@@ -13,8 +13,15 @@ import { flip, exit, measure, play, reducedMotion } from './motion.js';
 import { openNotes, NOTES_ICON } from './notes.js';
 import { setClock24 } from './timefmt.js';
 import { loadGoogleAccounts } from './google-widget.js';
-import { checkForUpdate, fetchLatestUpdate, dismissUpdate, currentVersion, installedSha, MAIN_ZIP } from './updates.js';
-import { canUpdateInPlace, installUpdate, forgetFolder, folderName, JUST_UPDATED } from './updater.js';
+import {
+  checkForUpdate, fetchLatestUpdate, fetchPackageBytes, dismissUpdate,
+  currentVersion, compareVersions, installedSha, INSTALLED_SHA, MAIN_ZIP,
+} from './updates.js';
+import {
+  canUpdateInPlace, pickUpdateFolder, applyExtractedFiles,
+  forgetFolder, folderName, JUST_UPDATED,
+} from './updater.js';
+import { unzip } from './unzip.js';
 import { pictureColors, clockFillFor, swatchBg, BASE_SWATCHES } from './palette.js';
 
 // Built-in Notes app: a tile like any other, opening the notes overlay (newtab.html#notes).
@@ -3019,7 +3026,19 @@ const askForFolder = () => uiConfirm({
   confirmLabel: 'Choose folder',
 });
 
-// "Update now" (js/updater.js): writes the latest GitHub code into the BetterTab folder, then reloads.
+function stripPackageTop(files) {
+  const names = [...files.keys()];
+  const top = names.length && names.every((n) => n.includes('/')) ? names[0].split('/')[0] + '/' : '';
+  const skip = (p) => !p || p === '.gitignore' || p === '.DS_Store' || p.startsWith('.git/') || p.startsWith('.github/');
+  const out = new Map();
+  for (const n of names) {
+    const clean = top && n.startsWith(top) ? n.slice(top.length) : n;
+    if (!skip(clean)) out.set(clean, files.get(n));
+  }
+  return out;
+}
+
+// "Update now": writes the latest GitHub code into the BetterTab folder, then reloads.
 async function runUpdate(rel, note, btn, onStatus) {
   const sub = note?.querySelector('.upd-sub'), bar = note?.querySelector('.upd-bar');
   const say = (t, bad = false) => {
@@ -3032,10 +3051,33 @@ async function runUpdate(rel, note, btn, onStatus) {
     bar.hidden = f == null;
     if (f != null) bar.firstElementChild.style.width = `${Math.round(f * 100)}%`;
   };
+  const onStep = (t, f) => { say(t); progress(f); };
   if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
   note?.classList.add('busy');
   try {
-    await installUpdate(rel, (t, f) => { say(t); progress(f); }, { beforePick: askForFolder });
+    if (!canUpdateInPlace()) throw new Error('This browser can’t update BetterTab in place. Use Download instead.');
+    if (!/\.zip(\?|$)/i.test(rel.download || '')) throw new Error('This release has no zip to install. Use Download instead.');
+    const mine = await currentVersion();
+    const checkManifest = (m) => {
+      if (!m || m.name !== 'BetterTab') throw new Error('That isn’t the BetterTab folder. Pick the folder that has BetterTab’s manifest.json in it.');
+      if (compareVersions(m.version, mine) !== 0) throw new Error(`That folder has BetterTab ${m.version}, but ${mine} is running. Pick the folder BetterTab is loaded from (see Details on the extensions page).`);
+    };
+    onStep('Choose your BetterTab folder…', null);
+    const dir = await pickUpdateFolder(askForFolder, checkManifest);
+    onStep('Downloading…', 0);
+    const buf = await fetchPackageBytes(rel.download, (f) => onStep(`Downloading… ${Math.round(f * 100)}%`, f * 0.7));
+    onStep('Unpacking…', 0.72);
+    const files = stripPackageTop(await unzip(buf));
+    let m = null;
+    try { m = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))); } catch { /* checked below */ }
+    if (!m || m.name !== 'BetterTab') throw new Error('The download isn’t a BetterTab release.');
+    const cmp = compareVersions(m.version, mine);
+    if (rel.isBranch ? cmp < 0 : cmp <= 0) throw new Error(`The download is BetterTab ${m.version}, which is older than what you have.`);
+    onStep('Installing…', 0.75);
+    await applyExtractedFiles(dir, files, (f) => onStep(`Installing… ${Math.round(f * 100)}%`, 0.75 + f * 0.25));
+    await store.set({ [JUST_UPDATED]: m.version, ...(rel.sha ? { [INSTALLED_SHA]: rel.sha } : {}) });
+    onStep('Restarting BetterTab…', 1);
+    setTimeout(() => chrome.runtime.reload(), 600);
     note?.classList.add('done');
   } catch (e) {
     note?.classList.remove('busy');
