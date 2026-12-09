@@ -98,7 +98,9 @@ That's it. The BetterTab icon now appears in your extensions list.
 
 ### Updating
 
-Download the latest release from [Releases](https://github.com/Ritabrata777/Better-Tab/releases/latest), replace the files in your `BetterTab` folder, then press the **↻ reload** button on BetterTab's card in `chrome://extensions`.
+**One click (in BetterTab):** open **Settings → Made by Hydra Sayan → GitHub updates** and click **Update now** (the first time, pick your `BetterTab` folder so Chrome allows updating it). BetterTab also checks GitHub automatically and shows a notice when new changes are pushed.
+
+**By hand:** download the latest release from [Releases](https://github.com/Ritabrata777/Better-Tab/releases/latest), replace the files in your `BetterTab` folder, then press the **↻ reload** button on BetterTab's card in `chrome://extensions`.
 
 Your settings, notes and wallpapers are kept, because they live in the browser, not in the folder.
 
