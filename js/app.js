@@ -2973,7 +2973,12 @@ async function addGoogleFolder() {
 }
 
 /* ---------- "A new version is out" (js/updates.js) ---------- */
-let appVersion = '', updateFound = null, updateHint = 'Pulls the latest changes from GitHub in one click', updateFolder = '';
+function inPlaceBlockedReason() {
+  if (!globalThis.chrome?.runtime?.reload) return 'Open BetterTab as an installed extension tab to enable one-click in-place updates.';
+  if (typeof window.showDirectoryPicker !== 'function') return 'Browser File System Access is disabled (in Brave, enable brave://flags/#file-system-access-api).';
+  return '';
+}
+let appVersion = '', updateFound = null, updateHint = inPlaceBlockedReason() || 'Pulls the latest changes from GitHub in one click', updateFolder = '';
 folderName().then((n) => { updateFolder = n; }).catch(() => {});
 currentVersion().then((v) => { appVersion = v; });
 function hideUpdate() {
