@@ -38,7 +38,7 @@ async function latestRelease() {
     if (!r.ok) throw new Error('GitHub releases ' + r.status);
     const j = await r.json();
     const zip = (j.assets || []).find((a) => /\.zip$/i.test(a.name))?.browser_download_url;
-    return { version: String(j.tag_name || '').replace(/^v/i, ''), title: j.name || j.tag_name, notes: j.html_url, download: zip || j.html_url, at: Date.now() };
+    return { version: String(j.tag_name || '').replace(/^v/i, ''), title: j.name || j.tag_name, notes: j.html_url, download: zip || j.zipball_url || j.html_url, at: Date.now() };
   } finally {
     clearTimeout(t);
   }
