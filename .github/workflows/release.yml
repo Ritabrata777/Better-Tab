@@ -2,14 +2,16 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.0.1)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
 
 permissions:
   contents: write
@@ -20,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Package BetterTab.zip
         run: |
@@ -37,10 +41,25 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            LATEST=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+            if [ -z "$LATEST" ]; then
+              TAG="v1.0.0"
+            else
+              BASE="${LATEST#v}"
+              IFS='.' read -r MAJ MIN PAT <<< "$BASE"
+              MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
+              TAG="v${MAJ}.${MIN}.$((PAT + 1))"
+            fi
+          fi
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" BetterTab.zip --clobber
           else
-            gh release create "$TAG" BetterTab.zip --title "BetterTab $TAG" --generate-notes
+            gh release create "$TAG" BetterTab.zip --target "$GITHUB_SHA" --title "BetterTab $TAG" --generate-notes
           fi

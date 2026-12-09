@@ -13,7 +13,7 @@
 <p align="center"><img src="assets/screenshot.jpg" width="820" alt="BetterTab: a large clock sitting behind rolling hills at dusk, with a search bar and a small dock of apps below"></p>
 
 <p align="center">
-  <a href="https://github.com/Ritabrata777/Better-Tab/archive/refs/tags/v1.0.0.zip"><img src="https://img.shields.io/badge/Download-BetterTab-7a86ff?style=for-the-badge&logo=googlechrome&logoColor=white" height="44" alt="Download BetterTab"></a>
+  <a href="https://github.com/Ritabrata777/Better-Tab/releases/latest/download/BetterTab.zip"><img src="https://img.shields.io/badge/Download-BetterTab-7a86ff?style=for-the-badge&logo=googlechrome&logoColor=white" height="44" alt="Download BetterTab"></a>
 </p>
 
 <p align="center"><b>Set up in about a minute:</b></p>
@@ -85,7 +85,7 @@ A few ideas guide every decision:
 
 BetterTab isn't on the Chrome Web Store yet, so you load it yourself. It takes about a minute.
 
-1. **Download it.** Click **[Download BetterTab](https://github.com/Ritabrata777/Better-Tab/archive/refs/tags/v1.0.0.zip)**, or get the latest release from [Releases](https://github.com/Ritabrata777/Better-Tab/releases/latest).
+1. **Download it.** Click **[Download BetterTab](https://github.com/Ritabrata777/Better-Tab/releases/latest/download/BetterTab.zip)**, or get the latest release from [Releases](https://github.com/Ritabrata777/Better-Tab/releases/latest).
 2. **Unzip it** somewhere it can stay, for example your Documents folder. You get a folder called `BetterTab`. Chrome loads the extension from this folder, so don't delete or move it afterwards.
 3. **Open the extensions page.** Type `chrome://extensions` in the address bar and press Enter.
 4. **Turn on Developer mode** with the switch in the top-right corner.
